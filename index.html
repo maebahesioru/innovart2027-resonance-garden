@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Resonance Garden — Generative Music & Living Painting</title>
+<style>
+  body{margin:0;background:#0b1020;color:#e8ecf8;font-family:system-ui,sans-serif;text-align:center}
+  canvas{display:block;margin:0 auto;background:#0b1020}
+  button{font-size:16px;padding:10px 22px;margin:10px;border-radius:999px;border:1px solid #7aa2ff;background:#1b2a52;color:#fff;cursor:pointer}
+  p{max-width:720px;margin:8px auto;line-height:1.6;padding:0 12px}
+</style>
+</head>
+<body>
+<h1>Resonance Garden</h1>
+<p>Click <b>Plant a Sound</b> (or tap the canvas). Each seed plays a note from a pentatonic scale and grows a living, branching flower of light. Sound becomes painting; painting remembers sound. Built with the Web Audio API and Canvas — no libraries.</p>
+<button id="plant">Plant a Sound</button>
+<button id="rain">Sound Rain</button>
+<canvas id="c" width="900" height="540"></canvas>
+<script>
+const ctx = document.getElementById('c').getContext('2d');
+const AC = new (window.AudioContext||window.webkitAudioContext)();
+const scale = [261.63,293.66,329.63,392.00,440.00,523.25,587.33,659.25]; // C major pentatonic-ish
+const hues = [210,265,320,20,150,180];
+let flowers = [];
+function tone(freq){
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type='sine'; o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001, AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.22, AC.currentTime+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001, AC.currentTime+1.6);
+  o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime+1.7);
+}
+function plant(x){
+  const i = Math.floor(Math.random()*scale.length);
+  tone(scale[i]);
+  flowers.push({x: x ?? (80+Math.random()*740), y: 540, hue: hues[i%hues.length], age:0, seed: Math.random()*1000, note: i});
+}
+function branch(x,y,angle,len,w,hue,depth,seed){
+  if(depth<=0||len<3) { ctx.fillStyle=`hsl(${hue},90%,72%)`; ctx.beginPath(); ctx.arc(x,y,3.2,0,7); ctx.fill(); return; }
+  const x2 = x + Math.cos(angle)*len, y2 = y + Math.sin(angle)*len;
+  ctx.strokeStyle=`hsla(${hue},80%,65%,0.85)`; ctx.lineWidth=w; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x2,y2); ctx.stroke();
+  const sway = Math.sin(seed+depth)*0.28;
+  branch(x2,y2,angle-0.32+sway,len*0.76,w*0.7,hue+8,depth-1,seed+1.7);
+  branch(x2,y2,angle+0.32+sway,len*0.76,w*0.7,hue+8,depth-1,seed+3.1);
+}
+function draw(){
+  ctx.fillStyle='rgba(11,16,32,0.18)'; ctx.fillRect(0,0,900,540);
+  for(const f of flowers){
+    f.age++;
+    const h = Math.min(150, f.age*2.2);
+    branch(f.x, f.y, -Math.PI/2, h/4.4, 4.5, f.hue, 7, f.seed + f.age*0.008);
+  }
+  requestAnimationFrame(draw);
+}
+document.getElementById('plant').onclick = ()=>{ AC.resume(); plant(); };
+document.getElementById('rain').onclick = ()=>{ AC.resume(); let n=0; const t=setInterval(()=>{ plant(); if(++n>=11) clearInterval(t); }, 260); };
+document.getElementById('c').addEventListener('pointerdown', e=>{ AC.resume(); const r=e.target.getBoundingClientRect(); plant((e.clientX-r.left)*(900/r.width)); });
+draw();
+</script>
+</body>
+</html>
